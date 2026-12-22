@@ -73,6 +73,7 @@ Set `owned` only for sites you run or have permission to test. For any other sit
 ## Limits
 
 - Playwright's Firefox is a modified build and its WebKit is not Safari. To record stock Firefox or Safari, open the `capture` page in them.
+- Playwright's bundled builds can report leaks that the released browser does not have. Use `channel` or `executablePath` to test an installed Chrome, Edge or Brave.
 - Headless mode changes some signals. Use `--headed` when comparing with a person's browser.
 - "Stable" does not mean "unique". Uniqueness needs data from many real users.
 - `leaks` and `compare` need a local browser, because the test page runs on your computer.

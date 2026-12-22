@@ -28,6 +28,7 @@ export async function selftest(spec) {
     check("stock: the page and its worker agree on the user agent", !has(stock, "consistency", "userAgent"));
     check(`stock: TLS fingerprint captured (${ja4})`, /^t13d\d{4}h2_/.test(ja4));
     check("stock: worker and iframe both answered", raw.every(r => r.signals.worker?.userAgent && r.signals.iframe?.userAgent));
+    if (spec.engine === "firefox") check("stock: partitioned localStorage is not reported", !has(stock, "linkability", "localStorage"));
     if (chromium) {
       check("stock: partitioned localStorage is not reported", !has(stock, "linkability", "localStorage"));
       check("stock: WebRTC address stays hidden", !has(stock, "network", "webrtc"));

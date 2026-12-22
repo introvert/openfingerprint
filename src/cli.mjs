@@ -7,6 +7,7 @@ import { startServer } from "./server.mjs";
 import { analyse, collect } from "./leaks.mjs";
 import { influence } from "./influence.mjs";
 import { testSite } from "./site.mjs";
+import { buildNote } from "./browser.mjs";
 import { compare } from "./compare.mjs";
 import { checkProxy } from "./proxy.mjs";
 import { html } from "./report.mjs";
@@ -61,8 +62,9 @@ const main = async () => {
     if (command === "leaks") {
       result.leaks = {};
       for (const n of names) {
-        const r = result.leaks[n] = await attempt(async () => analyse(await collect(specs[n], server, runs, m => log(`${n}: ${m}`))));
+        const r = result.leaks[n] = await attempt(async () => ({ ...analyse(await collect(specs[n], server, runs, m => log(`${n}: ${m}`))), note: buildNote(specs[n]) }));
         console.log(r.error ? `\n${n}: not tested. ${r.error}` : `\n${n} ${r.version}`);
+        if (r.note) console.log(`  ${r.note}`);
         for (const f of r.findings ?? []) console.log(`  ${f.severity.padEnd(6)} ${f.check}/${f.signal}: ${f.detail}`);
       }
     }

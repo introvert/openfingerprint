@@ -19,7 +19,7 @@ export function html({ date, leaks = {}, influence = [], sites = [], compare = [
   if (proxies.length) body += "<h2>Proxies</h2>" + table(["Browser", "Proxy", "Exit address", "Problems"], proxies.map(p => [esc(p.browser), esc(p.proxy), esc(p.exitIp ?? "unknown"), p.error ? `Not tested: ${esc(p.error)}` : list(p.problems) || "None found"]));
   for (const [name, r] of Object.entries(leaks)) {
     if (r.error) { body += `<h2>${esc(name)}</h2><p>Not tested: ${esc(r.error)}</p>`; continue; }
-    body += `<h2>${esc(name)} ${esc(r.version)}</h2><p>${r.findings.length} findings from ${r.runs} fresh profiles.</p>`
+    body += `<h2>${esc(name)} ${esc(r.version)}</h2><p>${r.findings.length} findings from ${r.runs} fresh profiles.</p>${r.note ? `<p><b>${esc(r.note)}</b></p>` : ""}`
       + table(["Severity", "Check", "Signal", "What happened", "Evidence"], r.findings.map(f => [`<b class="${f.severity}">${f.severity}</b>`, f.check, esc(f.signal), esc(f.detail), list(f.values)]))
       + `<details><summary>All ${r.signals.length} signals</summary>${table(["Signal", "Across profiles", "Value"], r.signals.map(s => [esc(s.key), s.state, list(s.values ?? [s.value])]))}</details>`;
   }

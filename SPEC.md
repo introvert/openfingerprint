@@ -58,7 +58,7 @@ An AI model may later propose new probes. A proposal would be kept only if it pa
 
 `selftest` plants leaks and serves demo pages with known behaviour. It checks that planted faults are found and normal behaviour is not reported. CI runs it in all three engines. A new detector needs one planted fault and one clean case.
 
-This has already caught one error: Playwright turns off Chromium's storage partitioning, which made Chromium appear to leak. The adapter turns it back on.
+This has already caught one error: Playwright turns off Chromium's storage partitioning, which made Chromium appear to leak. The adapter turns it back on, and sets Firefox's own default for the same protection. Reports carry a warning whenever a bundled build was used.
 
 ## Next steps
 
