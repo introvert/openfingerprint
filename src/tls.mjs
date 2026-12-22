@@ -32,7 +32,9 @@ export function ja4(b) {
   while (p + 4 <= end) {
     const type = b.readUInt16BE(p), len = b.readUInt16BE(p + 2), d = b.subarray(p + 4, p + 4 + len);
     p += 4 + len;
-    if (grease(type)) continue;
+    // pre_shared_key (41) appears only when a connection is resumed. Skipping it gives every
+    // connection the JA4 of a fresh one, so a reconnect does not look like another browser.
+    if (grease(type) || type === 41) continue;
     exts.push(type);
     if (type === 13) for (let i = 2; i < d.length; i += 2) sigs.push(d.readUInt16BE(i));
     if (type === 16 && d.length > 3) { const s = d.subarray(3, 3 + d[2]).toString(); alpn = s[0] + s.at(-1); }

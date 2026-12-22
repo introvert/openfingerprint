@@ -41,3 +41,9 @@ test("--set changes any config value", async () => {
   assert.deepEqual(raw, { browsers: { a: { headless: false }, b: { context: { locale: "de-DE" } } } });
   assert.throws(() => override(raw, "__proto__.x=1"));
 });
+test("a resumed TLS connection has the same fingerprint as a fresh one", async () => {
+  const { ja4 } = await import("../src/tls.mjs"), u16 = n => [n >> 8, n & 255];
+  const hello = types => { const e = types.flatMap(t => [...u16(t), 0, 0]); return Buffer.from([3, 3, ...Array(32).fill(0), 0, 0, 2, 0x13, 0x01, 1, 0, ...u16(e.length), ...e]); };
+  assert.equal(ja4(hello([0, 23, 41])), ja4(hello([0, 23])));
+  assert.notEqual(ja4(hello([0, 23, 35])), ja4(hello([0, 23])));
+});

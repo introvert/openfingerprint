@@ -124,6 +124,7 @@ Set `owned` only for sites you run or have permission to test. For any other sit
 - Playwright's bundled builds can report leaks that the released browser does not have. Confirm them with `cdp` or `bidi`.
 - Playwright's WebKit is not Safari. To record Safari, open the `capture` page in it.
 - Headless mode changes some signals. Use `--headed` when comparing with a person's browser.
+- The recorded JA4 always describes a fresh connection. Tools that count the session-resumption extension show another value for resumed ones.
 - "Stable" does not mean "unique". Uniqueness needs data from many real users.
 - `leaks` and `compare` need a local browser, because the test page runs on your computer.
 - DNS leaks, HTTP/3, browser extensions and long-term tracking after clearing data are not tested yet.
