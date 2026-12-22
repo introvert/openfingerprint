@@ -1,0 +1,5 @@
+node_modules/
+report/
+references/
+*.local.json
+.env

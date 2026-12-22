@@ -1,0 +1,19 @@
+{
+  "browsers": {
+    "chromium": { "engine": "chromium" },
+    "firefox": { "engine": "firefox" },
+    "webkit": { "engine": "webkit" },
+    "chrome": { "engine": "chromium", "channel": "chrome" },
+    "edge": { "engine": "chromium", "channel": "msedge" },
+    "brave": { "engine": "chromium", "executablePath": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" },
+    "remote-service": { "engine": "chromium", "connect": "${REMOTE_BROWSER_URL}" }
+  },
+  "proxies": {
+    "example": { "server": "${PROXY_SERVER}", "username": "${PROXY_USERNAME}", "password": "${PROXY_PASSWORD}" }
+  },
+  "sites": {
+    "demo-shop": { "url": "demo:/shop", "owned": true, "reference": "chromium", "expect": { "contains": ["Price $99"] } },
+    "demo-challenge": { "url": "demo:/challenge", "owned": true }
+  },
+  "proxyCheck": { "ipUrl": "https://api.ipify.org", "stun": "stun:stun.l.google.com:19302" }
+}
