@@ -3,13 +3,17 @@ const list = v => [...new Set(v ?? [])].map(x => `<code>${esc(x)}</code>`).join(
 const table = (head, rows) => `<div class="t"><table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
 const CHANGES = 12;
 const LABEL = { ok: "Normal page", challenge: "Human check", blocked: "Blocked", rate_limited: "Rate limited", altered: "Different page", empty: "Empty page", error: "Site error", failed: "Did not load" };
-export function html({ date, leaks = {}, influence = [], sites = [], compare = [], proxies = [] }) {
+export function html({ date, leaks = {}, influence = [], sites = [], compare = [], proxies = [], scenarios = [] }) {
   let body = "";
+  for (const r of scenarios) {
+    body += `<h2>${esc(r.name)} in ${esc(r.browser)} via ${esc(r.proxy)}</h2>`;
+    body += r.error ? `<p>Not tested: ${esc(r.error)}</p>` : table(["Step", "Action", "Result", "Disappeared", "Appeared"], r.steps.map(s => [s.step, `${esc(s.action)} ${list([JSON.stringify(s.value)])}`, esc(s.error ?? s.stopped ?? LABEL[s.outcome] ?? s.outcome ?? (s.result !== undefined ? JSON.stringify(s.result) : "Done")), list(s.gone), list(s.added)]));
+  }
   for (const s of sites) {
     body += `<h2>How ${esc(s.url)} responds</h2>`;
     if (s.skipped) { body += `<p>Not tested: ${esc(s.skipped)}</p>`; continue; }
     body += (s.reference ? `<p>Reference: ${esc(s.reference)}.</p>` : "") + (s.warning ? `<p><b>${esc(s.warning)}</b></p>` : "")
-      + table(["Browser", "Proxy", "Responses", "CAPTCHA service seen", "Why"], s.cells.map(c => [esc(c.browser), esc(c.proxy), Object.entries(c.counts).map(([k, n]) => `${LABEL[k]}: ${n}`).join("<br>") + (c.stoppedEarly ? "<br>Stopped after the refusal" : ""), esc(c.captcha ?? "none"), list(c.reasons)]));
+      + table(["Browser", "Proxy", "Responses", "CAPTCHA service seen", "Why"], s.cells.map(c => [esc(c.browser), esc(c.proxy), Object.entries(c.counts).map(([k, n]) => `${LABEL[k] ?? esc(k)}: ${n}`).join("<br>") + (c.stoppedEarly ? "<br>Stopped after the refusal" : ""), esc(c.captcha ?? "none"), list(c.reasons)]));
   }
   for (const c of compare) {
     body += `<h2>${esc(c.browser)} compared with ${esc(c.reference)}</h2>`;

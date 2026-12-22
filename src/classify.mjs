@@ -1,4 +1,5 @@
 // Turns one website response into an outcome. Pure functions: no browser needed to test them.
+import { classifiers } from "./registry.mjs";
 const VENDORS = [
   ["Cloudflare", /challenges\.cloudflare\.com|cdn-cgi\/challenge-platform/], ["hCaptcha", /hcaptcha\.com/],
   ["reCAPTCHA", /google\.com\/recaptcha|recaptcha\.net/], ["DataDome", /captcha-delivery\.com/],
@@ -27,6 +28,7 @@ export function compareFacts(stable, facts) {
 /** outcome: ok, challenge, blocked, rate_limited, error, empty, altered */
 export function classify(v, { expect = {}, stable } = {}) {
   const c = challenge(v), result = { status: v.status, captcha: c.vendor, reasons: [] };
+  for (const f of classifiers) { const own = f(v); if (own) return { ...result, ...own }; }
   const say = (outcome, ...reasons) => ({ ...result, outcome, reasons });
   if (c.interstitial) return say("challenge", `A ${c.vendor ?? "human-verification"} check replaced the page.`);
   if (v.status === 429) return say("rate_limited", "The site answered 429, too many requests.");

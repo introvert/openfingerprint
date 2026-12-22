@@ -5,6 +5,8 @@ import { analyse, collect } from "./leaks.mjs";
 import { compare } from "./compare.mjs";
 import { influence } from "./influence.mjs";
 import { testSite } from "./site.mjs";
+import { runScenario } from "./scenario.mjs";
+import { withProfile } from "./browser.mjs";
 import { checkProxy } from "./proxy.mjs";
 
 // A plain HTTP proxy that marks what passes through it.
@@ -17,7 +19,7 @@ const markingProxy = port => new Promise(ok => {
 });
 
 export async function selftest(spec) {
-  const server = await startServer(), chromium = spec.engine === "chromium", demo = server.http("demo"); let ok = true;
+  const server = await startServer(), chromium = (spec.engine ?? (spec.driver === "bidi" ? "firefox" : "chromium")) === "chromium", demo = server.http("demo"); let ok = true;
   const check = (name, pass) => { ok &&= !!pass; console.log(`${pass ? "PASS" : "FAIL"}  ${name}`); };
   const has = (r, c, s) => r.findings.some(f => f.check === c && f.signal === s);
   const gather = extra => collect({ ...spec, ...extra, args: [...(spec.args ?? []), ...(extra.args ?? [])] }, server, 3);
@@ -28,7 +30,7 @@ export async function selftest(spec) {
     check("stock: the page and its worker agree on the user agent", !has(stock, "consistency", "userAgent"));
     check(`stock: TLS fingerprint captured (${ja4})`, /^t13d\d{4}h2_/.test(ja4));
     check("stock: worker and iframe both answered", raw.every(r => r.signals.worker?.userAgent && r.signals.iframe?.userAgent));
-    if (spec.engine === "firefox") check("stock: partitioned localStorage is not reported", !has(stock, "linkability", "localStorage"));
+    if (spec.engine === "firefox" || spec.driver === "bidi") check("stock: partitioned localStorage is not reported", !has(stock, "linkability", "localStorage"));
     if (chromium) {
       check("stock: partitioned localStorage is not reported", !has(stock, "linkability", "localStorage"));
       check("stock: WebRTC address stays hidden", !has(stock, "network", "webrtc"));
@@ -60,6 +62,15 @@ export async function selftest(spec) {
     const inf = await influence(spec, demo + "/shop", { runs: 3, delayMs: 0 }), changed = inf.effects.filter(e => e.changed).map(e => e.name).sort().join();
     check(`influence: exactly language, timezone and userAgent matter (got ${changed})`, changed === "language,timezone,userAgent" && inf.noise === 0);
     check("influence: records that the page read cpuCores", inf.reads.cpuCores);
+
+    if (chromium || spec.driver === "bidi") {
+      const steps = await runScenario(spec, { owned: true, start: { locale: "en-US" }, steps: [{ goto: demo + "/shop" }, { set: { timezoneId: "America/New_York" } }, { reload: true }, { eval: "document.title" }] });
+      check(`run: a timezone changed mid-visit changes the price (${steps.find(s => s.error)?.error ?? "no errors"})`, steps[2]?.added?.includes("text: Price $129") && steps[3]?.result === "Shop");
+    }
+    if (["cdp", "bidi"].includes(spec.driver)) {
+      const live = await withProfile(spec, {}, async s => { await s.goto(demo + "/shop"); await s.set({ locale: "de-DE", viewport: { width: 500, height: 700 }, deviceScaleFactor: 2 }); await s.reload(); return s.eval(() => [document.documentElement.lang, new Intl.NumberFormat().resolvedOptions().locale, innerWidth, devicePixelRatio].join()); });
+      check(`run: language, size and pixel ratio change in an open page (${live})`, live === "de,de-DE,500,2");
+    }
   } finally { server.close(); proxy.close(); proxy.closeAllConnections(); }
   return ok;
 }

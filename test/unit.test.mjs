@@ -35,3 +35,9 @@ test("proxy problems", () => {
   assert.match(proxyVerdict({ directIp: "8.8.8.8", exitIp: "9.9.9.9", webrtc: ["8.8.8.8"] }).problems[0], /real public address/);
   assert.match(proxyVerdict({ directIp: "8.8.8.8", exitIp: "8.8.8.8", webrtc: [] }).problems[0], /same address/);
 });
+test("--set changes any config value", async () => {
+  const { override } = await import("../src/config.mjs"), raw = { browsers: { a: { headless: true } } };
+  override(raw, "browsers.a.headless=false"); override(raw, "browsers.b.context.locale=de-DE");
+  assert.deepEqual(raw, { browsers: { a: { headless: false }, b: { context: { locale: "de-DE" } } } });
+  assert.throws(() => override(raw, "__proto__.x=1"));
+});

@@ -4,8 +4,18 @@
   "description": "Test what browsers leak, how close they are to a real user's browser, and how websites respond to them.",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
-  "bin": { "openfingerprint": "src/cli.mjs" },
-  "scripts": { "test": "node --test test/*.test.mjs", "selftest": "node src/cli.mjs selftest" },
-  "dependencies": { "playwright": "^1.63.0" }
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "openfingerprint": "src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "selftest": "node src/cli.mjs selftest"
+  },
+  "dependencies": {
+    "playwright": "^1.63.0"
+  },
+  "exports": "./src/index.mjs"
 }

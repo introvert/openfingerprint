@@ -1,19 +1,93 @@
 {
+  "plugins": [],
   "browsers": {
-    "chromium": { "engine": "chromium" },
-    "firefox": { "engine": "firefox" },
-    "webkit": { "engine": "webkit" },
-    "chrome": { "engine": "chromium", "channel": "chrome" },
-    "edge": { "engine": "chromium", "channel": "msedge" },
-    "brave": { "engine": "chromium", "executablePath": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" },
-    "remote-service": { "engine": "chromium", "connect": "${REMOTE_BROWSER_URL}" }
+    "chromium": {
+      "engine": "chromium"
+    },
+    "firefox": {
+      "engine": "firefox"
+    },
+    "webkit": {
+      "engine": "webkit"
+    },
+    "chrome": {
+      "driver": "cdp",
+      "engine": "chromium",
+      "channel": "chrome"
+    },
+    "edge": {
+      "driver": "cdp",
+      "engine": "chromium",
+      "channel": "msedge"
+    },
+    "brave": {
+      "engine": "chromium",
+      "executablePath": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+      "driver": "cdp"
+    },
+    "remote-service": {
+      "engine": "chromium",
+      "connect": "${REMOTE_BROWSER_URL}",
+      "driver": "cdp"
+    },
+    "firefox-release": {
+      "driver": "bidi",
+      "engine": "firefox"
+    }
   },
   "proxies": {
-    "example": { "server": "${PROXY_SERVER}", "username": "${PROXY_USERNAME}", "password": "${PROXY_PASSWORD}" }
+    "example": {
+      "server": "${PROXY_SERVER}",
+      "username": "${PROXY_USERNAME}",
+      "password": "${PROXY_PASSWORD}"
+    }
   },
   "sites": {
-    "demo-shop": { "url": "demo:/shop", "owned": true, "reference": "chromium", "expect": { "contains": ["Price $99"] } },
-    "demo-challenge": { "url": "demo:/challenge", "owned": true }
+    "demo-shop": {
+      "url": "demo:/shop",
+      "owned": true,
+      "reference": "chromium",
+      "expect": {
+        "contains": [
+          "Price $99"
+        ]
+      }
+    },
+    "demo-challenge": {
+      "url": "demo:/challenge",
+      "owned": true
+    }
   },
-  "proxyCheck": { "ipUrl": "https://api.ipify.org", "stun": "stun:stun.l.google.com:19302" }
+  "proxyCheck": {
+    "ipUrl": "https://api.ipify.org",
+    "stun": "stun:stun.l.google.com:19302"
+  },
+  "scenarios": {
+    "moving-user": {
+      "owned": true,
+      "start": {
+        "locale": "en-US",
+        "timezoneId": "Europe/London"
+      },
+      "steps": [
+        {
+          "goto": "demo:/shop"
+        },
+        {
+          "set": {
+            "timezoneId": "America/New_York"
+          }
+        },
+        {
+          "reload": true
+        },
+        {
+          "eval": "Intl.DateTimeFormat().resolvedOptions().timeZone"
+        },
+        {
+          "screenshot": "after.png"
+        }
+      ]
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { withProfile } from "./browser.mjs";
+import { probes } from "./registry.mjs";
 
 const bad = v => v === null || v === undefined || v === "" || v === "blocked" || String(v).startsWith("error:");
 const same = list => list.every(v => v === list[0]);
@@ -11,19 +12,20 @@ export async function collect(spec, server, runs, log = () => {}) {
   const out = [];
   for (let i = 0; i < runs; i++) {
     log(`run ${i + 1}/${runs}`);
-    out.push(await withProfile(spec, { ignoreHTTPSErrors: true }, async context => {
-      const page = await context.newPage(), run = randomUUID();
-      await page.goto(server.https("site-a") + "/collect");
-      const signals = await page.evaluate(() => window.__collect());
+    out.push(await withProfile(spec, { ignoreHTTPSErrors: true }, async session => {
+      const run = randomUUID();
+      await session.goto(server.https("site-a") + "/collect");
+      const signals = await session.eval(() => window.__collect());
+      for (const [name, probe] of Object.entries(probes)) signals.page[name] = await session.eval(probe).catch(e => "error:" + e.message.split("\n")[0]);
       const visit = async (base, site) => {
-        await page.goto(`${base(site)}/visit/private-path?run=${run}&secret=SECRET`);
-        return page.evaluate(() => Promise.race([window.__tracker, new Promise(r => setTimeout(() => r({}), 20000))]));
+        await session.goto(`${base(site)}/visit/private-path?run=${run}&secret=SECRET`);
+        return session.eval(() => Promise.race([window.__tracker, new Promise(r => setTimeout(() => r({}), 20000))]));
       };
       const a = await visit(server.https, "site-a"), referer = server.referers.get(run), b = await visit(server.https, "site-b");
       // Certificate exceptions can disable the HTTP cache, so that probe uses plain HTTP.
       const ca = await visit(server.http, "site-a"), cb = await visit(server.http, "site-b");
       a.httpCache = ca.httpCache; b.httpCache = cb.httpCache;
-      return { version: context.browser()?.version() ?? "", signals, a, b, referer };
+      return { version: session.version, signals, a, b, referer };
     }));
   }
   return out;

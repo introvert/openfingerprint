@@ -12,12 +12,11 @@ export function proxyVerdict({ directIp, exitIp, webrtc }) {
   return { directIp, exitIp, webrtc, problems };
 }
 async function look(spec, proxy, { ipUrl, stun }) {
-  return withProfile(spec, proxy ? { proxy } : {}, async context => {
-    const page = await context.newPage();
-    await page.goto(ipUrl, { timeout: 30000 });
-    const ip = (await page.evaluate(() => document.body.innerText)).match(/\d{1,3}(?:\.\d{1,3}){3}|[\da-f]*:[\da-f:]+/i)?.[0];
+  return withProfile(spec, proxy ? { proxy } : {}, async session => {
+    await session.goto(ipUrl, 30000);
+    const ip = (await session.eval(() => document.body.innerText)).match(/\d{1,3}(?:\.\d{1,3}){3}|[\da-f]*:[\da-f:]+/i)?.[0];
     if (!ip) throw new Error(`No IP address found at ${ipUrl}.`);
-    const webrtc = await page.evaluate(async stun => {
+    const webrtc = await session.eval(async stun => {
       if (typeof RTCPeerConnection === "undefined") return [];
       const p = new RTCPeerConnection(stun ? { iceServers: [{ urls: stun }] } : {}), found = new Set(); p.createDataChannel("x");
       const done = new Promise(ok => { p.onicecandidate = e => { if (!e.candidate) return ok(); const a = e.candidate.candidate.split(" ")[4]; if (a && !a.endsWith(".local")) found.add(a); }; setTimeout(ok, 5000); });

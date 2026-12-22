@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { loadPlugins } from "./registry.mjs";
 
 const secrets = new Set();
 /** Replaces \${NAME} with the environment variable, and remembers the value so it never reaches a report. */
@@ -14,15 +15,26 @@ function resolve(value) {
 }
 export const redact = text => [...secrets].sort((a, b) => b.length - a.length).reduce((t, s) => t.replaceAll(s, "[hidden]"), String(text));
 
-export async function loadConfig(file) {
+/** Applies "browsers.chrome.headless=false". The value may be JSON or plain text. */
+export function override(raw, text) {
+  const at = text.indexOf("="); if (at < 1) throw new Error(`Write --set as path=value, not "${text}".`);
+  const path = text.slice(0, at).split("."), last = path.pop(); let value = text.slice(at + 1), node = raw;
+  if ([...path, last].includes("__proto__")) throw new Error("That path is not allowed.");
+  try { value = JSON.parse(value); } catch { /* plain text */ }
+  for (const key of path) node = node[key] ??= {};
+  node[last] = value;
+}
+export async function loadConfig(file, overrides = []) {
   const raw = JSON.parse(await readFile(file, "utf8"));
+  for (const text of overrides) override(raw, text);
+  await loadPlugins(raw.plugins, file);
   // Resolved only when used, so an unset variable matters only for the entry that needs it.
   const get = (group, name) => {
     if (!raw[group]?.[name]) throw new Error(`"${name}" is not listed under "${group}" in ${file}.`);
     return resolve(raw[group][name]);
   };
   return {
-    browser: name => get("browsers", name), site: name => get("sites", name), proxyCheck: raw.proxyCheck ?? {},
+    browser: name => get("browsers", name), site: name => get("sites", name), scenario: name => get("scenarios", name), proxyCheck: raw.proxyCheck ?? {},
     proxy: name => {
       if (name === "direct") return undefined;
       const p = get("proxies", name);

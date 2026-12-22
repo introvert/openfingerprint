@@ -1,4 +1,5 @@
 import { classify, REFUSED } from "./classify.mjs";
+import { factors as extra } from "./registry.mjs";
 import { observe, shuffle, sleep } from "./observe.mjs";
 
 // Each factor changes one thing a site can learn. "control" changes nothing and measures noise.
@@ -25,7 +26,7 @@ export function separated(base, test) {
 class Stopped extends Error {}
 
 export async function influence(spec, url, { runs = 5, delayMs = 5000, only, proxy, log = () => {} } = {}) {
-  const names = Object.keys(FACTORS).filter(n => n === "control" || !only || only.includes(n));
+  const all = { ...FACTORS, ...extra }, names = Object.keys(all).filter(n => n === "control" || !only || only.includes(n));
   const groups = { baseline: [], ...Object.fromEntries(names.map(n => [n, []])) };
   const visit = async (factor, record) => {
     const v = await observe(spec, url, { options: { ...BASE, ...factor.options }, script: factor.script, record, proxy });
@@ -41,7 +42,7 @@ export async function influence(spec, url, { runs = 5, delayMs = 5000, only, pro
       // Shuffled order, so a site changing over time is not mistaken for an effect.
       for (const name of shuffle(Object.keys(groups))) {
         if (delayMs) await sleep(delayMs);
-        log(`round ${i + 1}/${runs}: ${name}`); groups[name].push((await visit(FACTORS[name] ?? {}, false)).facts);
+        log(`round ${i + 1}/${runs}: ${name}`); groups[name].push((await visit(all[name] ?? {}, false)).facts);
       }
     }
   } catch (e) { if (!(e instanceof Stopped)) throw e; return { url, runs, stopped: e.message, reads, effects: [], noise: 0 }; }

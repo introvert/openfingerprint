@@ -11,6 +11,7 @@ import { buildNote } from "./browser.mjs";
 import { compare } from "./compare.mjs";
 import { checkProxy } from "./proxy.mjs";
 import { html } from "./report.mjs";
+import { runScenario } from "./scenario.mjs";
 import { selftest } from "./selftest.mjs";
 
 const HELP = `openfingerprint <command> [options]
@@ -20,10 +21,14 @@ const HELP = `openfingerprint <command> [options]
   compare    How does a tested browser differ from that capture?
   site       What does a website answer: normal page, human check, block, or a different page?
   influence  Which single signal changes what a website shows?
+  run        Follow written steps in one open browser, changing settings on the way.
   proxy      Does the proxy hide the real address, including through WebRTC?
   selftest   Check the detectors against planted leaks and demo pages.
 
   --browser chromium,firefox,webkit   names from the config file (default: chromium)
+  --driver playwright|cdp|bidi        how to control the browser (default: from the config file)
+  --set browsers.chrome.headless=false   change any config value for this run; repeatable
+  --scenario moving-user              a scenario from the config file
   --proxy direct,example              names from the config file (default: direct)
   --site demo-shop                    a site from the config file
   --url https://your-site.example     a page that is not in the config file
@@ -33,15 +38,15 @@ const HELP = `openfingerprint <command> [options]
 const main = async () => {
   const list = { type: "string" };
   const { values: o, positionals: [command] } = parseArgs({ allowPositionals: true, options: {
-    browser: { ...list, default: "chromium" }, proxy: { ...list, default: "direct" }, site: list, url: list, only: list, reference: { ...list, default: "references/me.json" },
+    browser: { ...list, default: "chromium" }, proxy: { ...list, default: "direct" }, driver: list, scenario: list, set: { ...list, multiple: true }, site: list, url: list, only: list, reference: { ...list, default: "references/me.json" },
     runs: { ...list, default: "5" }, delay: { ...list, default: "5" }, out: { ...list, default: "report" }, config: { ...list, default: "openfingerprint.config.json" },
     headed: { type: "boolean" }, screenshots: { type: "boolean" }, help: { type: "boolean" } } });
-  if (o.help || !["leaks", "capture", "compare", "site", "influence", "proxy", "selftest"].includes(command)) { console.log(HELP); return o.help ? 0 : 1; }
+  if (o.help || !["leaks", "capture", "compare", "site", "influence", "run", "proxy", "selftest"].includes(command)) { console.log(HELP); return o.help ? 0 : 1; }
   const runs = Number(o.runs), delay = Number(o.delay), names = o.browser.split(","), proxies = o.proxy.split(",");
   if (!Number.isInteger(runs) || runs < 2 || runs > 50) throw new Error("--runs must be a whole number from 2 to 50.");
   if (!(delay >= 0)) throw new Error("--delay must be a number of seconds.");
-  const config = await loadConfig(o.config), log = m => console.error(m);
-  const spec = n => ({ ...config.browser(n), ...(o.headed ? { headless: false } : {}) });
+  const config = await loadConfig(o.config, o.set), log = m => console.error(m);
+  const spec = n => ({ ...config.browser(n), ...(o.driver ? { driver: o.driver } : {}), ...(o.headed ? { headless: false } : {}) });
   const specs = Object.fromEntries(names.map(n => [n, spec(n)]));
   const attempt = async f => { try { return await f(); } catch (e) { return { error: redact(e.message.split("\n")[0]) }; } };
   const result = { date: new Date().toISOString() };
@@ -84,6 +89,18 @@ const main = async () => {
         result.proxies.push(r); console.log(`${n} via ${p}: ${r.error ? `not tested. ${r.error}` : r.problems.join(" ") || `exit address ${r.exitIp}, no problems found`}`);
       }
       if (!result.proxies.length) throw new Error("Pass --proxy with a name from the config file.");
+    }
+    if (command === "run") {
+      if (!o.scenario) throw new Error("Pass --scenario.");
+      const scenario = config.scenario(o.scenario), demoUrl = u => (u.startsWith("demo:") ? server.http("demo") + u.slice(5) : u);
+      if (scenario.steps.every(s => !s.goto || s.goto.startsWith("demo:"))) scenario.owned = true;
+      await mkdir(o.out, { recursive: true }); result.scenarios = [];
+      for (const n of names) for (const p of proxies) {
+        const r = { browser: n, proxy: p, name: o.scenario, ...await attempt(async () => ({ steps: await runScenario(specs[n], scenario, { proxy: config.proxy(p), resolveUrl: demoUrl, delayMs: delay * 1000, screenshot: f => join(o.out, `${n}-${p}-${f.replace(/[^\w.-]/g, "_")}`) }) })) };
+        for (const s of r.steps ?? []) { if (s.error) s.error = redact(s.error); }
+        result.scenarios.push(r); console.log(`\n${o.scenario} in ${n} via ${p}${r.error ? `: not tested. ${r.error}` : ""}`);
+        for (const s of r.steps ?? []) console.log(`  ${s.step}. ${s.action} ${JSON.stringify(s.value)}: ${s.error ?? s.stopped ?? s.outcome ?? (s.result !== undefined ? JSON.stringify(s.result) : "done")}${s.added?.length ? `\n       now: ${s.added.slice(0, 5).join(" | ")}` : ""}`);
+      }
     }
     if (command === "site" || command === "influence") {
       if (!o.site && !o.url) throw new Error("Pass --site or --url.");

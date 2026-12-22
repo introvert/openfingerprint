@@ -16,6 +16,11 @@ export function disallowed(robots, path) {
   return !best.allow;
 }
 
+export async function blockedByRobots(url) {
+  const robots = await fetch(new URL("/robots.txt", url), { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.text() : ""), () => "");
+  return disallowed(robots, url.pathname + url.search);
+}
+
 /**
  * Visits a site with every browser and proxy pair, and labels each response.
  * On a site you do not own, a pair that is refused is not sent again, and robots.txt is respected.
@@ -23,8 +28,7 @@ export function disallowed(robots, path) {
 export async function testSite(site, cells, { runs, delayMs, reference, screenshots, log = () => {} }) {
   const url = new URL(site.url);
   if (!site.owned) {
-    const robots = await fetch(new URL("/robots.txt", url), { signal: AbortSignal.timeout(10000) }).then(r => (r.ok ? r.text() : ""), () => "");
-    if (disallowed(robots, url.pathname + url.search)) return { url: site.url, skipped: "robots.txt closes this page to automated visits.", cells: [] };
+    if (await blockedByRobots(url)) return { url: site.url, skipped: "robots.txt closes this page to automated visits.", cells: [] };
   }
   const visits = new Map(cells.map(c => [c, []])), refused = new Set();
   for (let i = 0; i < runs; i++) for (const cell of shuffle(cells)) {

@@ -1,18 +1,29 @@
 name: test
 on:
-  push: { branches: [main] }
+  push:
   pull_request:
 permissions: { contents: read }
 jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { browser: [chromium, firefox, webkit] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, install: chromium }
+          - { browser: firefox, install: firefox }
+          - { browser: webkit, install: webkit }
+          # Released browsers that the runner already has, through their own protocols.
+          - { browser: chrome }
+          - { browser: firefox-release }
+    name: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.install
+        run: npx playwright install --with-deps ${{ matrix.install }}
       - run: npm test
       - run: npm run selftest -- --browser ${{ matrix.browser }}
