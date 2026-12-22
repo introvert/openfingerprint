@@ -14,7 +14,7 @@ export async function runScenario(spec, scenario, { proxy, resolveUrl = u => u, 
           if (!scenario.owned && loads++) await sleep(Math.max(5000, delayMs));
           const url = action === "goto" && resolveUrl(value);
           if (url && !scenario.owned && await blockedByRobots(new URL(url))) { entry.stopped = "robots.txt closes this page to automated visits."; break; }
-          const v = await visit(session, () => (url ? session.goto(url) : session.reload())), c = classify(v, { expect: step.expect });
+          const v = await visit(session, () => (url ? session.goto(url) : session.reload()), { waitFor: step.waitFor }), c = classify(v, { expect: step.expect });
           Object.assign(entry, { outcome: c.outcome, captcha: c.captcha, reasons: c.reasons });
           if (previous) { entry.gone = [...previous].filter(f => !v.facts.has(f)); entry.added = [...v.facts].filter(f => !previous.has(f)); }
           previous = v.facts;

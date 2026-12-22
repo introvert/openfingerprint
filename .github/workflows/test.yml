@@ -27,3 +27,6 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.install }}
       - run: npm test
       - run: npm run selftest -- --browser ${{ matrix.browser }}
+      # The rules must catch every labelled test browser.
+      - if: matrix.browser == 'chrome'
+        run: node src/cli.mjs score --browser chrome,altered-by-script,altered-name --check

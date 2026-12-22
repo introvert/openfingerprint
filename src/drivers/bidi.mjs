@@ -36,13 +36,15 @@ export async function open(spec, options) {
     } else if (o.proxy || o.colorScheme) throw new Unsupported("Set the proxy and color scheme on the remote Firefox itself.");
     rpc = await Rpc.open(url);
     const { capabilities } = await rpc.send("session.new", { capabilities: { alwaysMatch: { acceptInsecureCerts: !!o.ignoreHTTPSErrors } } });
-    const context = (await rpc.send("browsingContext.create", { type: "tab" })).context, traffic = new Traffic(), state = {};
+    const context = (await rpc.send("browsingContext.create", { type: "tab" })).context, traffic = new Traffic(), state = {}, own = new Set([context]);
     let response = null;
-    await rpc.send("session.subscribe", { events: ["network.beforeRequestSent", "network.responseStarted", "network.responseCompleted", "network.fetchError", "network.authRequired"] });
+    await rpc.send("session.subscribe", { events: ["browsingContext.contextCreated", "network.beforeRequestSent", "network.responseStarted", "network.responseCompleted", "network.fetchError", "network.authRequired"] });
     if (o.proxy?.username) await rpc.send("network.addIntercept", { phases: ["authRequired"] });
     rpc.on(({ method, params: p }) => {
       const id = p.request?.request;
-      if (method === "network.beforeRequestSent") traffic.start(id, p.request.url);
+      if (method === "browsingContext.contextCreated") { if (own.has(p.parent)) own.add(p.context); }
+      // Firefox also sends requests of its own, for its start tab and updates. Those are not the website's.
+      else if (method === "network.beforeRequestSent") { if (own.has(p.context)) traffic.start(id, p.request.url); }
       else if (method === "network.responseCompleted" || method === "network.fetchError") traffic.end(id);
       else if (method === "network.responseStarted") { if (p.context === context && p.navigation) response = p.response; }
       else if (method === "network.authRequired" && p.isBlocked) rpc.send("network.continueWithAuth", p.response.status === 407 ? { request: id, action: "provideCredentials", credentials: { type: "password", username: o.proxy.username, password: o.proxy.password } } : { request: id, action: "default" }).catch(() => {});

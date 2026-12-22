@@ -2,37 +2,67 @@
   "plugins": [],
   "browsers": {
     "chromium": {
-      "engine": "chromium"
+      "engine": "chromium",
+      "label": "automation"
     },
     "firefox": {
-      "engine": "firefox"
+      "engine": "firefox",
+      "label": "automation"
     },
     "webkit": {
-      "engine": "webkit"
+      "engine": "webkit",
+      "label": "automation"
     },
     "chrome": {
       "driver": "cdp",
       "engine": "chromium",
-      "channel": "chrome"
+      "channel": "chrome",
+      "label": "automation"
     },
     "edge": {
       "driver": "cdp",
       "engine": "chromium",
-      "channel": "msedge"
+      "channel": "msedge",
+      "label": "automation"
     },
     "brave": {
       "engine": "chromium",
       "executablePath": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-      "driver": "cdp"
+      "driver": "cdp",
+      "label": "automation"
     },
     "remote-service": {
       "engine": "chromium",
       "connect": "${REMOTE_BROWSER_URL}",
-      "driver": "cdp"
+      "driver": "cdp",
+      "label": "automation"
     },
     "firefox-release": {
       "driver": "bidi",
-      "engine": "firefox"
+      "engine": "firefox",
+      "label": "automation"
+    },
+    "altered-by-script": {
+      "driver": "cdp",
+      "engine": "chromium",
+      "channel": "chrome",
+      "label": "altered",
+      "initScript": "Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 4 })"
+    },
+    "altered-name": {
+      "driver": "cdp",
+      "engine": "chromium",
+      "channel": "chrome",
+      "label": "altered",
+      "context": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+      }
+    },
+    "my-app": {
+      "driver": "cdp",
+      "engine": "chromium",
+      "label": "altered",
+      "executablePath": "${MY_APP_PATH}"
     }
   },
   "proxies": {
@@ -47,6 +77,7 @@
       "url": "demo:/shop",
       "owned": true,
       "reference": "chromium",
+      "waitFor": "Price",
       "expect": {
         "contains": [
           "Price $99"
@@ -88,6 +119,33 @@
           "screenshot": "after.png"
         }
       ]
+    }
+  },
+  "ruleFiles": [],
+  "ai": {
+    "default": "deepseek",
+    "models": {
+      "deepseek": {
+        "baseUrl": "https://api.deepseek.com",
+        "model": "deepseek-flash",
+        "apiKey": "${DEEPSEEK_API_KEY}",
+        "options": {
+          "thinking": {
+            "type": "disabled"
+          },
+          "max_tokens": 2000
+        }
+      },
+      "claude": {
+        "format": "anthropic",
+        "baseUrl": "https://api.anthropic.com",
+        "model": "claude-haiku-5-5",
+        "apiKey": "${ANTHROPIC_API_KEY}"
+      },
+      "local": {
+        "baseUrl": "http://localhost:11434/v1",
+        "model": "${LOCAL_MODEL}"
+      }
     }
   }
 }

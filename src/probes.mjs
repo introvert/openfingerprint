@@ -55,12 +55,21 @@ async function webrtc() {
   await p.setLocalDescription(await p.createOffer()); await done; p.close();
   return [...found].sort().join(", ");
 }
+// Which engine really runs, judged by behaviour rather than by name.
+const engine = () => CSS.supports("-moz-appearance", "none") ? "gecko" : String(new Error("x").stack).startsWith("Error") ? "blink" : "webkit";
+// Built-in functions that a script has replaced.
+function changedFunctions() {
+  const text = Function.prototype.toString, out = [], native = f => /\\{\\s*\\[native code\\]\\s*\\}\\s*$/.test(text.call(f));
+  for (const [name, proto] of [["Navigator", Navigator.prototype], ["Screen", Screen.prototype]]) for (const [key, d] of Object.entries(Object.getOwnPropertyDescriptors(proto))) if (d.get && !native(d.get)) out.push(name + "." + key);
+  for (const [name, f] of [["getImageData", CanvasRenderingContext2D.prototype.getImageData], ["toDataURL", HTMLCanvasElement.prototype.toDataURL], ["getParameter", window.WebGLRenderingContext?.prototype.getParameter], ["resolvedOptions", Intl.DateTimeFormat.prototype.resolvedOptions], ["toString", text]]) if (f && !native(f)) out.push(name);
+  return out.concat(Object.getOwnPropertyNames(navigator).map(k => "navigator." + k)).join(", ");
+}
 async function pageExtras() {
   const q = s => matchMedia(s).matches, n = navigator;
   return {
     screen: [screen.width, screen.height, screen.availWidth, screen.availHeight, screen.colorDepth, devicePixelRatio].join("x"),
     audio: await attempt(audio), fonts: await attempt(fonts), webrtcAddresses: await attempt(webrtc),
-    touchPoints: n.maxTouchPoints, automationFlag: n.webdriver ?? null,
+    engine: engine(), changedFunctions: changedFunctions(), touchPoints: n.maxTouchPoints, automationFlag: n.webdriver ?? null,
     preferences: ["prefers-color-scheme: dark","prefers-reduced-motion: reduce","prefers-contrast: more","color-gamut: p3","dynamic-range: high"].filter(s => q("(" + s + ")")).join("; "),
     clientHints: await attempt(async () => n.userAgentData ? JSON.stringify(await n.userAgentData.getHighEntropyValues(["architecture","bitness","model","platformVersion","fullVersionList"])) : null),
     webgpu: await attempt(async () => { const a = await n.gpu?.requestAdapter(); return a ? [a.info?.vendor, a.info?.architecture].join(" ") : null; }),
@@ -124,3 +133,18 @@ export const accessRecorder = `(() => {
   method(window.OfflineAudioContext?.prototype, "startRendering", "audio"); method(window.RTCPeerConnection?.prototype, "createOffer", "webrtc");
   method(N, "getBattery", "battery"); method(window.matchMedia ? window : null, "matchMedia", "preferences");
 })();`;
+
+// What a page showed: text, links, images and structured data. Query strings are dropped because they often hold random tokens.
+export function pageFacts() {
+  const facts = new Set(), place = u => { try { const x = new URL(u, location.href); return x.protocol.startsWith("http") ? x.origin + x.pathname : null; } catch { return null; } };
+  const add = (kind, v) => { if (v) facts.add(kind + ": " + String(v).trim().slice(0, 300)); };
+  const text = document.body?.innerText ?? "", address = location.origin + location.pathname;
+  add("address", address); add("title", document.title); add("lang", document.documentElement.lang);
+  for (const line of text.split("\n")) if (line.trim()) add("text", line);
+  for (const a of document.querySelectorAll("a[href]")) add("link", place(a.href));
+  for (const i of document.images) add("image", place(i.currentSrc || i.src));
+  const walk = (v, path) => { if (v && typeof v === "object") for (const k of Object.keys(v)) walk(v[k], path ? path + "." + k : k); else add("data", path + " = " + v); };
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) { try { walk(JSON.parse(s.textContent), ""); } catch { /* not valid data */ } }
+  for (const m of document.querySelectorAll('meta[name="description"], meta[property^="og:"], meta[property^="product:"]')) add("data", (m.getAttribute("property") ?? m.name) + " = " + m.content);
+  return { title: document.title, lang: document.documentElement.lang, text, address, reads: window.__reads ?? {}, facts: [...facts] };
+}

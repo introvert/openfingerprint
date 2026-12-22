@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { helloBody, ja4 } from "./tls.mjs";
 import * as probes from "./probes.mjs";
 
-const listen = s => new Promise((ok, no) => { s.once("error", no); s.listen(0, "127.0.0.1", () => ok(s.address().port)); });
+const listen = (s, port = 0, host = "127.0.0.1") => new Promise((ok, no) => { s.once("error", no); s.listen(port, host, () => ok(s.address().port)); });
 function certificate() {
   const dir = mkdtempSync(join(tmpdir(), "leak-cert-"));
   try {
@@ -18,7 +18,7 @@ function certificate() {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-export async function startServer({ onCapture } = {}) {
+export async function startServer({ onCapture, host, port } = {}) {
   const hellos = new Map(), sockets = new Set(), referers = new Map();
   let httpsPort, httpPort;
   const handler = (req, res) => {
@@ -52,6 +52,13 @@ export async function startServer({ onCapture } = {}) {
     if (url.pathname === "/login") return send(`<!doctype html><title>Sign in</title><body><h1>Sign in to your account</h1><p>${"Read our help pages. ".repeat(40)}</p><iframe src="/frame?hcaptcha.com"></iframe>`);
     if (url.pathname === "/frame") return send("widget");
     if (url.pathname === "/ip") return send(req.headers["x-demo-proxy"] ? "203.0.113.7" : "198.51.100.1", "text/plain");
+    if (url.pathname.startsWith("/fake/") || url.pathname === "/combo") {
+      const odd = (req.headers["user-agent"] ?? "").includes("DecoyMe"), late = "setTimeout(() => { x.textContent = 'Total $";
+      const part = { word: `<p>${odd ? "Out of stock" : "In stock"}</p>`, link: `<a href="/${odd ? "trap" : "buy"}">Buy</a>`, image: `<img alt="" src="/${odd ? "fake" : "real"}.png">`,
+        data: `<script type="application/ld+json">{"offers":{"price":${odd ? 149 : 99}}}</script>`, late: `<p id="x"></p><script>${late}${odd ? 149 : 99}' }, 8000)</script>`, none: `<p>${Math.random()} people looking</p>`,
+        combo: `<p id="x"></p><script>x.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone === "America/New_York" && navigator.language.startsWith("de") ? "Special" : "Usual"</script>` }[url.pathname.split("/").at(-1)] ?? "";
+      return send(`<!doctype html><title>Product</title><body>${"abcdefghijkl".split("").map(c => `<p>Detail ${c}</p>`).join("")}${part}`);
+    }
     // Demo shop with known behaviour, so influence mode can be checked against the truth.
     if (url.pathname === "/shop") {
       const german = (req.headers["accept-language"] ?? "").startsWith("de"), ua = req.headers["user-agent"] ?? "", mobile = /Mobile/.test(ua), decoy = ua.includes("DecoyMe");
@@ -80,7 +87,7 @@ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; document.getElement
   });
   const plain = http.createServer(handler);
   plain.on("connection", s => { sockets.add(s); s.on("close", () => sockets.delete(s)); });
-  httpsPort = await listen(front); httpPort = await listen(plain);
+  httpsPort = await listen(front, port, host); httpPort = await listen(plain);
   return {
     https: name => `https://${name}.localhost:${httpsPort}`, http: name => `http://${name}.localhost:${httpPort}`, referers,
     close: () => { for (const s of sockets) s.destroy(); front.close(); plain.close(); },

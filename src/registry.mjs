@@ -6,12 +6,12 @@ export const drivers = {
   cdp: () => import("./drivers/cdp.mjs"),
   bidi: () => import("./drivers/bidi.mjs"),
 };
-export const factors = {}, probes = {}, classifiers = [];
+export const factors = {}, probes = {}, rules = {}, classifiers = [], commands = {};
 
-/** A plugin's default export: { drivers, factors, probes, classify }, each optional. */
+/** A plugin's default export: { drivers, commands, rules, factors, probes, classify }, each optional. */
 export function register(plugin) {
   for (const [name, d] of Object.entries(plugin.drivers ?? {})) drivers[name] = async () => (typeof d === "function" ? { open: d } : d);
-  Object.assign(factors, plugin.factors); Object.assign(probes, plugin.probes);
+  Object.assign(factors, plugin.factors); Object.assign(probes, plugin.probes); Object.assign(rules, plugin.rules); Object.assign(commands, plugin.commands);
   if (plugin.classify) classifiers.push(plugin.classify);
 }
 export async function loadPlugins(list = [], configFile) {

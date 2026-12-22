@@ -1,4 +1,5 @@
 import { classify, REFUSED } from "./classify.mjs";
+import { separated } from "./evidence.mjs";
 import { factors as extra } from "./registry.mjs";
 import { observe, shuffle, sleep } from "./observe.mjs";
 
@@ -17,19 +18,22 @@ export const FACTORS = {
   cpuCores: { script: define("hardwareConcurrency", 2) },
   deviceMemory: { script: define("deviceMemory", 2) },
 };
-/** Facts present in every run of one group and in none of the other. */
-export function separated(base, test) {
-  const all = g => [...g[0]].filter(f => g.every(s => s.has(f)));
-  return { gone: all(base).filter(f => !test.some(s => s.has(f))), added: all(test).filter(f => !base.some(s => s.has(f))) };
+/** "language+timezone" changes both at once. Pages can react only to a combination. */
+export function pick(only) {
+  const all = { ...FACTORS, ...extra };
+  if (!only) return all;
+  return Object.fromEntries(["control", ...only].map(name => [name, name.split("+").reduce((sum, part) => {
+    if (!all[part]) throw new Error(`Unknown signal "${part}". Use ${Object.keys(all).filter(n => n !== "control").join(", ")}.`);
+    return { options: { ...sum.options, ...all[part].options }, script: [sum.script, all[part].script].filter(Boolean).join("\n") };
+  }, {})]));
 }
-
 class Stopped extends Error {}
 
-export async function influence(spec, url, { runs = 5, delayMs = 5000, only, proxy, log = () => {} } = {}) {
-  const all = { ...FACTORS, ...extra }, names = Object.keys(all).filter(n => n === "control" || !only || only.includes(n));
+export async function influence(spec, url, { runs = 5, delayMs = 5000, only, proxy, waitFor, log = () => {} } = {}) {
+  const all = pick(only), names = Object.keys(all);
   const groups = { baseline: [], ...Object.fromEntries(names.map(n => [n, []])) };
   const visit = async (factor, record) => {
-    const v = await observe(spec, url, { options: { ...BASE, ...factor.options }, script: factor.script, record, proxy });
+    const v = await observe(spec, url, { options: { ...BASE, ...factor.options }, script: factor.script, record, proxy, waitFor });
     const c = classify(v);
     // A refusal is the site's answer. Stop here; the remaining variants are not tried against it.
     if (REFUSED.has(c.outcome)) throw new Stopped(`${c.reasons[0]} Testing stopped.`);

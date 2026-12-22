@@ -7,16 +7,25 @@ const same = list => list.every(v => v === list[0]);
 const DETAILED = new Set(["canvas", "webglRenderer", "audio", "fonts", "screen", "clientHints", "voices", "webgpu", "storageQuota"]);
 const VOLATILE = new Set(["battery", "network"]);
 
+async function readSignals(session, base) {
+  await session.goto(base + "/collect");
+  const signals = await session.eval(() => window.__collect());
+  for (const [name, probe] of Object.entries(probes)) signals.page[name] = await session.eval(probe).catch(e => "error:" + e.message.split("\n")[0]);
+  return signals;
+}
+/** Only the fingerprint. A remote browser needs a collector it can reach: see the serve command. */
+export function fingerprint(spec, server, collectorUrl) {
+  if (spec.connect && !collectorUrl) throw new Error('A remote browser cannot reach this computer. Run "serve" on a public machine and set "collectorUrl" in the config file.');
+  return withProfile(spec, { ignoreHTTPSErrors: true }, async session => ({ version: session.version, signals: await readSignals(session, spec.connect ? collectorUrl.replace(/\/$/, "") : server.https("site-a")) }));
+}
 export async function collect(spec, server, runs, log = () => {}) {
-  if (spec.connect) throw new Error("A remote browser cannot reach the test page on this computer. Use the site or influence command with it.");
+  if (spec.connect) throw new Error("Tracking tests need a local browser. For a remote one, use compare, score, site or influence.");
   const out = [];
   for (let i = 0; i < runs; i++) {
     log(`run ${i + 1}/${runs}`);
     out.push(await withProfile(spec, { ignoreHTTPSErrors: true }, async session => {
       const run = randomUUID();
-      await session.goto(server.https("site-a") + "/collect");
-      const signals = await session.eval(() => window.__collect());
-      for (const [name, probe] of Object.entries(probes)) signals.page[name] = await session.eval(probe).catch(e => "error:" + e.message.split("\n")[0]);
+      const signals = await readSignals(session, server.https("site-a"));
       const visit = async (base, site) => {
         await session.goto(`${base(site)}/visit/private-path?run=${run}&secret=SECRET`);
         return session.eval(() => Promise.race([window.__tracker, new Promise(r => setTimeout(() => r({}), 20000))]));

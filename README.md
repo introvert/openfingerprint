@@ -16,14 +16,18 @@ npm run selftest
 
 | Question | Command |
 | --- | --- |
-| What does each browser leak? | `node src/cli.mjs leaks --browser chromium,firefox,webkit` |
-| Is this browser like a real user's? | `node src/cli.mjs capture`, then `node src/cli.mjs compare --browser chrome,firefox` |
-| What does a website send back? | `node src/cli.mjs site --site demo-shop --browser chromium,firefox --proxy direct,example` |
-| Which signal changes the website? | `node src/cli.mjs influence --site demo-shop` |
-| What happens if a setting changes mid-visit? | `node src/cli.mjs run --scenario moving-user` |
-| Does my proxy hide my address? | `node src/cli.mjs proxy --proxy example` |
+| What does each browser leak? | `leaks --browser chrome,firefox-release` |
+| Is this browser like a real user's, or an older version? | `capture`, then `compare --browser chrome` |
+| Which detection rules catch bots, and which flag people? | `score --people references/me.json` |
+| Which rules are missing? | `suggest --model deepseek --people references/me.json` |
+| What does a website send back? | `site --site demo-shop --browser chromium,firefox --proxy direct,example` |
+| Which signal, or combination, changes the website? | `influence --site demo-shop --only language,language+timezone` |
+| What happens if a setting changes mid-visit? | `run --scenario moving-user` |
+| Does my proxy hide my address? | `proxy --proxy example` |
 
-Each command prints a summary and writes `report/report.html` and `report/report.json`. Add `--screenshots` to `site` to keep a picture of each first response.
+Run each as `node src/cli.mjs <command>`. It prints a summary and writes `report/report.html` and `report/report.json`. Every command accepts `--json`; add `--check` to exit with code 2 when a problem is found.
+
+[USE_CASES.md](USE_CASES.md) shows which commands fit which job. [AGENTS.md](AGENTS.md) explains use by AI agents.
 
 ## Choose how the browser is controlled
 
@@ -82,7 +86,45 @@ Proxy, engine and launch flags need a new browser. If a driver cannot make a cha
 | `altered` | The page loaded, but text or numbers differ from the reference. |
 | `empty`, `error`, `failed` | No text, a site error, or no response at all. |
 
-`altered` does not prove that a page is fake. Regional prices, A/B tests and logged-out pages also differ. To be certain, list text you know is true under `expect`.
+A page is `altered` when text, links, images or structured data differ from the reference in every visit, or when `expect` is not met. That does not prove it is fake: A/B tests and signed-out pages also differ.
+
+The reference can be:
+
+- **A browser name.** Each proxy is compared with that browser through the same proxy, so normal regional prices do not count. An automated reference may receive the same fake.
+- **Pages a person saved**, the safer choice. Run `capture --page`, follow the steps twice, and list both files.
+- **One per proxy:** `"reference": { "germany": ["references/de-1.json", "references/de-2.json"], "default": "chrome" }`.
+
+Set `waitFor` to text that appears last if a page loads slowly.
+
+## Test your own app against your own rules
+
+1. Add the app to `browsers` with its `executablePath`, or `connect` to its debugging address. Give it `"label": "altered"`.
+2. Run `score --out report/before` and change the app or the rules.
+3. Run `score --out report/after --baseline report/before/report.json`.
+
+The first table shows which signals the new build changed, which rules it no longer triggers and whether its verdict changed. `site --baseline` does the same for website responses.
+
+Rules can be written as data, without code. List the files under `ruleFiles`:
+
+```json
+{ "rules": [{ "name": "phoneWithoutTouch", "kind": "contradiction", "about": "A phone without a touch screen",
+  "when": [{ "signal": "server.userAgent", "is": "contains", "value": "Android" }, { "signal": "page.touchPoints", "is": "equals", "value": 0 }] }] }
+```
+
+## Use any AI model
+
+Only `suggest` uses AI. It works with any service that accepts the OpenAI chat format or the Anthropic format, including DeepSeek, OpenAI, Claude, OpenRouter and local models through Ollama. Add models under `ai.models` in the config file.
+
+Usage stays low because:
+
+- AI is called only when a test browser gets past the current rules, and then once.
+- Only signals that differ are sent.
+- An identical question is answered from `.ofp-cache` without tokens.
+- Fixed instructions come first, so provider caching can apply. They are short, and many providers cache only longer prompts.
+
+Every suggested rule is tested in code. It is kept only if it catches a missed browser and flags none of the saved people. Signal values from your saved people that differ are sent to the AI service, so use a local model if that is not acceptable.
+
+`suggest` writes detection rules only. It does not suggest how to get past them.
 
 ## Set up browsers, proxies and sites
 
@@ -103,6 +145,7 @@ Edit `openfingerprint.config.json`. Keep secrets in environment variables: `${NA
       "url": "https://staging.example.com/product/1",
       "owned": true,
       "reference": "chrome",
+      "waitFor": "Price",
       "expect": { "contains": ["Price $99"], "absent": ["Out of stock"] }
     }
   }
@@ -113,11 +156,11 @@ Edit `openfingerprint.config.json`. Keep secrets in environment variables: `${NA
 - `connect` uses a remote browser at that address. With the `playwright` driver, add `"protocol": "playwright"` for a Playwright server.
 - `context` sets the starting `locale`, `timezoneId`, `userAgent`, `viewport`, `deviceScaleFactor` or `colorScheme`.
 - `args` adds launch flags, and `prefs` sets Firefox preferences.
-- `reference` is the browser whose direct visits count as normal. It must receive the normal page at least twice.
+- `label` is `automation` or `altered`. `score` and `site` use it to group results.
 
 ## Rules for sites you do not own
 
-Set `owned` only for sites you run or have permission to test. For any other site, OpenFingerprint respects `robots.txt`, waits at least 5 seconds between visits, makes at most 5 rounds, and stops sending a browser and proxy pair once it is refused. It does not solve CAPTCHAs, hide automation or switch identity after a refusal. Check the site's terms first.
+Set `owned` only for sites you run or have permission to test. For any other site, OpenFingerprint respects `robots.txt`, waits at least 5 seconds between visits, makes at most 5 rounds, and stops sending a browser and proxy pair once it is refused. `influence` tests at most 3 signals there. It does not solve CAPTCHAs, hide automation or switch identity after a refusal. Check the site's terms first.
 
 ## Limits
 
@@ -126,7 +169,9 @@ Set `owned` only for sites you run or have permission to test. For any other sit
 - Headless mode changes some signals. Use `--headed` when comparing with a person's browser.
 - The recorded JA4 always describes a fresh connection. Tools that count the session-resumption extension show another value for resumed ones.
 - "Stable" does not mean "unique". Uniqueness needs data from many real users.
-- `leaks` and `compare` need a local browser, because the test page runs on your computer.
+- `leaks` needs a local browser. For a remote one, run `serve` on a public machine and set `collectorUrl`; then `compare`, `score` and `suggest` work too.
+- `score` judges the browser only. It does not see mouse movement, request volume or account history, which real protection should also use.
+- Fewer than about 20 saved people cannot show how often a rule flags real visitors.
 - DNS leaks, HTTP/3, browser extensions and long-term tracking after clearing data are not tested yet.
 
 See [SPEC.md](SPEC.md) for the design and next steps.

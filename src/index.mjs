@@ -1,11 +1,15 @@
 export { withProfile } from "./browser.mjs";
 export { register } from "./registry.mjs";
 export { observe, visit } from "./observe.mjs";
+export { explain, separated } from "./evidence.mjs";
 export { classify } from "./classify.mjs";
+export { ask } from "./ai.mjs";
+export { suggest } from "./suggest.mjs";
+export { RULES, compileRule, judge, scorecard } from "./rules.mjs";
 export { runScenario } from "./scenario.mjs";
 export { testSite } from "./site.mjs";
 export { influence } from "./influence.mjs";
-export { analyse, collect } from "./leaks.mjs";
+export { analyse, collect, fingerprint } from "./leaks.mjs";
 export { compare } from "./compare.mjs";
 export { checkProxy } from "./proxy.mjs";
 export { startServer } from "./server.mjs";

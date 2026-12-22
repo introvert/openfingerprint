@@ -34,7 +34,8 @@ export async function loadConfig(file, overrides = []) {
     return resolve(raw[group][name]);
   };
   return {
-    browser: name => get("browsers", name), site: name => get("sites", name), scenario: name => get("scenarios", name), proxyCheck: raw.proxyCheck ?? {},
+    browser: name => get("browsers", name), site: name => get("sites", name), scenario: name => get("scenarios", name), proxyCheck: raw.proxyCheck ?? {}, collectorUrl: raw.collectorUrl, ruleFiles: raw.ruleFiles ?? [],
+    ai: (name = raw.ai?.default) => { if (!name) throw new Error('Choose a model with --model, or set "ai.default" in the config file.'); const m = raw.ai?.models?.[name]; if (!m) throw new Error(`"${name}" is not listed under "ai.models" in ${file}.`); return resolve(m); }, labelled: Object.keys(raw.browsers ?? {}).filter(n => raw.browsers[n].label),
     proxy: name => {
       if (name === "direct") return undefined;
       const p = get("proxies", name);
