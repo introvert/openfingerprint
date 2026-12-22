@@ -82,7 +82,7 @@ Proxy, engine and launch flags need a new browser. If a driver cannot make a cha
 | --- | --- |
 | `ok` | The normal page. A CAPTCHA box inside a normal page still counts as `ok`, and its provider is listed. |
 | `challenge` | A CAPTCHA or human check replaced the page. |
-| `blocked`, `rate_limited` | The site refused with 401, 403, 407 or 451, or with 429. |
+| `blocked`, `rate_limited` | The site refused with 401, 403, 407 or 451, or with 429. A short refusal message with a normal status also counts as `blocked`. |
 | `altered` | The page loaded, but text or numbers differ from the reference. |
 | `empty`, `error`, `failed` | No text, a site error, or no response at all. |
 
@@ -93,6 +93,10 @@ The reference can be:
 - **A browser name.** Each proxy is compared with that browser through the same proxy, so normal regional prices do not count. An automated reference may receive the same fake.
 - **Pages a person saved**, the safer choice. Run `capture --page`, follow the steps twice, and list both files.
 - **One per proxy:** `"reference": { "germany": ["references/de-1.json", "references/de-2.json"], "default": "chrome" }`.
+
+Use at least 5 runs. In a simulation, a page with 10 A/B-tested parts looked different by chance in 73% of tests with 2 visits, and in 2% with 5.
+
+Refusal messages are recognised in seven European languages. Add others with a plugin's `classify` function.
 
 Set `waitFor` to text that appears last if a page loads slowly.
 
@@ -119,6 +123,7 @@ Usage stays low because:
 
 - AI is called only when a test browser gets past the current rules, and then once.
 - Only signals that differ are sent.
+- Kept rules are added to `rules/suggested.json`; earlier ones stay.
 - An identical question is answered from `.ofp-cache` without tokens.
 - Fixed instructions come first, so provider caching can apply. They are short, and many providers cache only longer prompts.
 

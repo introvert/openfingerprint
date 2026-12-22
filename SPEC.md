@@ -76,7 +76,7 @@ Drivers must also stay close to the browser's defaults. `cdp` adds no feature fl
 
 **Separation.** A difference counts only if a fact appears in every visit of one group and in no visit of the other. Parts that change by themselves therefore do not count.
 
-**Detection.** One contradiction, or two hints, flags a browser. A contradiction means that the browser disagrees with itself. A hint is something that some real people also show.
+**Detection.** One contradiction, or two hints, flags a browser. A contradiction means that the browser disagrees with itself. A hint is something that some real people also show, such as functions replaced by a privacy extension. People who fake their browser's name with an extension will be flagged, so answer a flag with a check, not a block.
 
 **Suggested rules.** Rules are data, so they cannot run code. One is kept only if it catches a missed browser and flags no saved person. With 4 or more people, half are kept from the AI.
 

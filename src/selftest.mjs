@@ -57,6 +57,7 @@ export async function selftest(spec) {
     check("site: the normal shop page is ok despite its random line", shop.cells[0].counts.ok === 2);
     check("site: a wrong price is called altered", shop.cells[1].counts.altered === 2 && shop.cells[1].reasons.some(r => r.includes("$149")));
     check("site: an interstitial is called a challenge", (await visit("/challenge")).cells[0].counts.challenge === 2);
+    check("site: a refusal sent with a normal status is called blocked", (await visit("/denied")).cells[0].counts.blocked === 2);
     const login = (await visit("/login")).cells[0];
     check("site: a sign-in page that only contains a CAPTCHA box is ok", login.counts.ok === 2 && login.captcha === "hCaptcha");
     for (const kind of ["word", "link", "image", "data", "late", "none"]) {

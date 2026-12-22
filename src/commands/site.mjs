@@ -16,7 +16,7 @@ export default { help: "What does a website answer: normal page, human check, bl
     if (ref !== cell) cell.reference = { name: r, cell: ref };
   }
   if (cells.some(c => c.reference?.cell)) notes.push("The reference is an automated browser, so it could receive the same fake page. Saved pages from a person are safer: see capture --page.");
-  if (ctx.runs < 4) notes.push("With this few visits, parts that change by themselves can look like a difference. Use 5 or more.");
+  if (ctx.runs < 5 && site.reference) notes.push("With fewer than 5 visits, A/B tests and other changing parts are easily mistaken for a difference. Treat \"Different page\" as a maybe.");
   const r = await testSite(site, cells, { runs: ctx.runs, delayMs, log: ctx.log, screenshots: ctx.o.screenshots && (c => join(ctx.o.out, `${c.browser}-${c.proxyName}.png`)) });
   for (const c of r.cells) c.reasons = c.reasons.map(redact);
   const sections = [{ title: `How ${site.url} responds`, notes: [r.skipped && `Not tested: ${r.skipped}`, ...(r.skipped ? [] : notes), ...new Set(r.cells.map(c => c.note))], columns: ["Browser", "Proxy", "Responses", "CAPTCHA service seen", "Why"],

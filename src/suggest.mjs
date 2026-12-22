@@ -8,6 +8,21 @@ Propose at most 5 detection rules. Prefer rules that state a contradiction insid
 Answer with JSON only: {"rules":[{"name":"camelCase","kind":"contradiction"|"hint","about":"short plain sentence","when":[{"signal":"page.platform","is":"equals"|"not_equals"|"contains"|"not_contains"|"differs_from"|"missing"|"above"|"below","value":"text, number or true/false"}]}]}
 All conditions in "when" must hold. For "differs_from", put the other signal's name in "value". Return {"rules":[]} if no sound rule exists.`;
 
+function readRules(text) {
+  const { rules } = readJson(text);
+  if (!Array.isArray(rules)) throw new Error("The AI did not return a list of rules.");
+  return rules;
+}
+/** Adds rules to a saved list. Earlier rules are never lost; a different rule under a used name gets a number. */
+export function mergeRules(old, added) {
+  const all = [...old], body = r => JSON.stringify([r.kind, r.when]);
+  for (const r of added) {
+    if (all.some(x => body(x) === body(r))) continue;
+    let name = r.name; for (let i = 2; all.some(x => x.name === name); i++) name = r.name + i;
+    all.push({ ...r, name });
+  }
+  return all;
+}
 const short = v => (typeof v === "string" ? v.slice(0, 120) : v);
 export async function suggest(records, rules, ai, cacheDir) {
   const people = records.filter(r => r.label === "person"), missed = records.filter(r => r.label !== "person" && !judge(r.signals, rules).flagged);
@@ -18,8 +33,7 @@ export async function suggest(records, rules, ai, cacheDir) {
   const values = (group, key) => [...new Set(group.map(r => short(flatten(r.signals)[key] ?? null)))].slice(0, 3);
   const keys = [...new Set([...missed, ...shown].flatMap(r => Object.keys(flatten(r.signals))))].sort(), question = { missed: {}, people: {} };
   for (const k of keys) { const a = values(missed, k), b = values(shown, k); if (JSON.stringify([...a].sort()) !== JSON.stringify([...b].sort())) { question.missed[k] = a; question.people[k] = b; } }
-  const answer = await ask(ai, SYSTEM, JSON.stringify(question), cacheDir), list = readJson(answer.text).rules;
-  if (!Array.isArray(list)) throw new Error("The AI did not return a list of rules.");
+  const answer = await ask(ai, SYSTEM, JSON.stringify(question), { cacheDir, parse: readRules }), list = answer.value;
   const tested = list.slice(0, 5).map(raw => {
     try {
       const r = compileRule(raw), hits = g => g.filter(x => r.check(x.signals)).length, caught = hits(missed), wrong = hits(people);

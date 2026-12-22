@@ -75,3 +75,25 @@ test("AI rules: both formats, disk cache, and only rules that pass are kept", as
   assert.equal((await suggest(records.slice(1), {}, { baseUrl: base }, dir)).missed, 0); assert.equal(calls.length, 2);
   s.close(); s.closeAllConnections();
 });
+
+test("refusals with a normal status are recognised, articles about them are not", () => {
+  for (const t of ["Access denied. You don't have permission to view this page.", "Sorry, you have been blocked", "Zugriff verweigert"]) assert.equal(classify(v({ text: t })).outcome, "blocked", t);
+  for (const t of ["Please enable JavaScript and cookies to continue", "Slide to complete the puzzle", "Bitte bestätigen Sie, dass Sie ein Mensch sind", "Vérifiez que vous êtes humain", "Confirme que no eres un robot"]) assert.equal(classify(v({ text: t })).outcome, "challenge", t);
+  for (const t of ["Access denied: how firewalls work. " + "An article. ".repeat(80), "Welcome to our shop", "Remote access for your team"]) assert.equal(classify(v({ text: t })).outcome, "ok", t);
+});
+test("ordinary people are not flagged", () => {
+  const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/150.0 Mobile/15E148 Safari/604.1";
+  const android = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36";
+  const who = (userAgent, platform, page = {}) => ({ page: { userAgent, platform, language: "en-US", languages: "en-US", engine: "blink", changedFunctions: "", ...page }, worker: { userAgent, platform }, server: { userAgent, acceptLanguage: "en-US,en;q=0.9" } });
+  const people = { chrome: who(chrome, "Win32"), iphone: who(iphone, "iPhone", { engine: "webkit" }), android: who(android, "Linux armv81"), privacyExtension: who(chrome, "Win32", { changedFunctions: "getImageData" }), officeDesktop: who(chrome, "Win32", { webglRenderer: "Microsoft Basic Render Driver" }) };
+  for (const [name, signals] of Object.entries(people)) assert.equal(scorecard([{ name, label: "person", signals }], RULES).overall.person, "0 of 1", name);
+});
+test("a bad AI answer is not stored, and saved rules are never lost", async () => {
+  const { ask, readJson } = await import("../src/ai.mjs"), { mergeRules } = await import("../src/suggest.mjs"), { mkdtemp } = await import("node:fs/promises"), { tmpdir } = await import("node:os"), http = await import("node:http");
+  let n = 0; const s = http.createServer((q, r) => { q.resume(); r.end(JSON.stringify({ choices: [{ message: { content: n++ ? '{"a":1}' : "Sorry" } }] })); }); await new Promise(r => s.listen(0, "127.0.0.1", r));
+  const go = async cacheDir => ask({ baseUrl: `http://127.0.0.1:${s.address().port}`, model: "m" }, "s", "u", { cacheDir, parse: readJson }), dir = await mkdtemp(tmpdir() + "/ofp-");
+  await assert.rejects(go(dir)); assert.deepEqual((await go(dir)).value, { a: 1 }); assert.equal((await go(dir)).fromDisk, true); assert.equal(n, 2); s.close(); s.closeAllConnections();
+  const r = (name, value) => ({ name, kind: "hint", when: [{ signal: "page.x", is: "equals", value }] });
+  assert.deepEqual(mergeRules([r("a", 1)], [r("a", 1), r("a", 2), r("b", 3)]).map(x => x.name), ["a", "a2", "b"]);
+});

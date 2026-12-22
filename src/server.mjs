@@ -49,6 +49,7 @@ export async function startServer({ onCapture, host, port } = {}) {
     }
     // Demo pages with known behaviour, so each detector can be checked against the truth.
     if (url.pathname === "/challenge") { res.writeHead(403, { "content-type": "text/html" }); return res.end("<title>Just a moment...</title><body>Verify you are human"); }
+    if (url.pathname === "/denied") return send("<!doctype html><title>Access denied</title><body><p>You have been blocked.");
     if (url.pathname === "/login") return send(`<!doctype html><title>Sign in</title><body><h1>Sign in to your account</h1><p>${"Read our help pages. ".repeat(40)}</p><iframe src="/frame?hcaptcha.com"></iframe>`);
     if (url.pathname === "/frame") return send("widget");
     if (url.pathname === "/ip") return send(req.headers["x-demo-proxy"] ? "203.0.113.7" : "198.51.100.1", "text/plain");

@@ -49,5 +49,5 @@ Do this only with an app you build and a site you own or may test.
 - **Combine layers:** network, browser, behaviour and account history.
 - **Decide on the server.** Anything decided in the page can be changed there.
 - **Respond in steps:** allow, slow down, challenge, block.
-- **Measure both errors:** bots missed and people blocked. Always give people a way through.
+- **Measure both errors:** bots missed and people blocked. Some privacy extensions make real people look altered, so always give people a way through.
 - **Protect valuable actions,** such as sign-in, checkout and bulk access, rather than every page.

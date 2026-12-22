@@ -17,7 +17,8 @@ export const RULES = {
   systemVsPlatform: rule("contradiction", "The operating system does not match the platform", s => { const a = system(s.server.userAgent ?? ""), b = system(s.page.platform ?? ""); return a && b && a !== b && `${a} and ${b}`; }),
   versionVsHints: rule("contradiction", "The version does not match the client hints", s => {
     if (bad(s.page.clientHints)) return; const a = /Chrome\/(\d+)/.exec(s.server.userAgent)?.[1], b = JSON.parse(s.page.clientHints).fullVersionList?.find(x => x.brand === "Chromium")?.version.split(".")[0]; return a && b && a !== b && `${a} and ${b}`; }),
-  changedFunctions: rule("contradiction", "Built-in functions were replaced", s => !bad(s.page.changedFunctions) && s.page.changedFunctions),
+  // Only a hint: privacy extensions that real people use replace functions too.
+  changedFunctions: rule("hint", "Built-in functions were replaced", s => !bad(s.page.changedFunctions) && s.page.changedFunctions),
   softwareGraphics: rule("hint", "Graphics are drawn without a graphics card", s => /SwiftShader|llvmpipe|softpipe|Basic Render/i.test(s.page.webglRenderer ?? "") && s.page.webglRenderer),
   noLanguages: rule("hint", "No languages are set", s => s.page.languages === "" && "navigator.languages is empty"),
 };
